@@ -1,0 +1,28 @@
+.roughly/known-pitfalls.md
+  s_c720b980d8d477::t_123e2e851b308c 80
+docs/planning/epics/E07-codification-closeout-and-release-gate-repair.md
+  s_c720b980d8d477::t_4e98399a9d6613 626-627
+  s_c720b980d8d477::t_c02848f30be419 194
+docs/runbooks/dogfood-ci.md
+  s_c720b980d8d477::t_c02848f30be419 64
+CHANGELOG.md
+  s_c720b980d8d477::t_5bffd97fc889df 23
+.roughly/plans/E07.S1-dogfood-harness-diagnostics-plan.md
+  s_c720b980d8d477::t_4a18e29bc4d8fd 1,87-88
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "16a8df1d129131bc08f05201188f365387a0d709",
+  "prompts": {},
+  "sessions": {
+    "s_c720b980d8d477": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "962abe15-5c65-46e6-ab63-3e19c5e5d08a",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Nick Kirkes <nick.kirkes@gmail.com>"
+    }
+  }
+}
