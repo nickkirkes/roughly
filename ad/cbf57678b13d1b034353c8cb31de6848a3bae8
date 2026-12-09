@@ -1,0 +1,19 @@
+scripts/verify-dogfood-diagnostics.sh
+  s_c720b980d8d477::t_d1b372b9653687 80-84
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "adcbf57678b13d1b034353c8cb31de6848a3bae8",
+  "prompts": {},
+  "sessions": {
+    "s_c720b980d8d477": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "962abe15-5c65-46e6-ab63-3e19c5e5d08a",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Nick Kirkes <nick.kirkes@gmail.com>"
+    }
+  }
+}
