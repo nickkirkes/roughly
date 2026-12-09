@@ -23,9 +23,17 @@ fi
 # Classify a failure message into a known account-state category.
 # Echoes a classification string and returns 0 when $1 matches a known
 # account-state failure; returns 1 (no output) otherwise. Never calls exit —
-# callers own control flow. Matching is case-insensitive via grep -qiE against
-# `printf '%s\n' "$1"`, matching this file's existing grep-based idiom rather
-# than `[[ =~ ]]`.
+# callers own control flow. Matching is case-insensitive via grep -qiE fed by
+# a here-string (`<<< "$msg"`), rather than `[[ =~ ]]`.
+#
+# Here-string, never `printf '%s\n' "$x" | grep -q` — in this file or any
+# assertion below. Under `set -o pipefail`, `grep -q` exits on its first
+# match and closes the pipe; if the captured output exceeds the pipe buffer
+# (~64 KB), printf is killed by SIGPIPE and the pipeline returns 141, so a
+# MATCH reads as a miss. Here that drops an account-state classification;
+# in an `if grep -q …; then FAIL` negative assertion it is a silent false
+# pass. A here-string has no pipeline, so there is nothing to SIGPIPE.
+# Same form as .github/workflows/dogfood.yml's auth-failure step.
 classify_account_state() {
   local msg
   msg="$1"
@@ -34,7 +42,7 @@ classify_account_state() {
   # under "## Cost" (and again under "## Risk 3 consecutive-green accounting").
   # Section anchors, not line numbers: this script and that runbook are edited
   # together, so an absolute line cite goes stale within a single change-set.
-  if printf '%s\n' "$msg" | grep -qiE 'credit balance is too low|insufficient credit'; then
+  if grep -qiE 'credit balance is too low|insufficient credit' <<< "$msg"; then
     echo "insufficient credit"
     return 0
   fi
@@ -49,7 +57,7 @@ classify_account_state() {
   # Do not collapse these back into a single "observed" label: an inferred
   # pattern grouped under an observed one is the exact laundering this repo's
   # verified-tag-provenance pitfall exists to prevent.
-  if printf '%s\n' "$msg" | grep -qiE 'invalid api key|not logged in|authentication_error'; then
+  if grep -qiE 'invalid api key|not logged in|authentication_error' <<< "$msg"; then
     echo "invalid or revoked API key"
     return 0
   fi
@@ -57,7 +65,7 @@ classify_account_state() {
   # inferred — no captured sample exists in this repo; patterns written from
   # the documented Anthropic API error taxonomy, not from an observed harness
   # failure.
-  if printf '%s\n' "$msg" | grep -qiE 'rate limit|rate_limit_error|too many requests'; then
+  if grep -qiE 'rate limit|rate_limit_error|too many requests' <<< "$msg"; then
     echo "rate limited"
     return 0
   fi
@@ -72,7 +80,7 @@ classify_account_state() {
 # positional arguments, not variable names; no `${!var}` indirection or
 # `eval`. Calling classify_account_state as the last element of the `&&`
 # chain in the `if` condition is errexit-exempt — the intended convention
-# per its own doc comment (this file, ~L25) — so a non-matching failure
+# per its own doc comment (classify_account_state, above) — so a non-matching failure
 # leaves the `if` with no branch taken, and this function returns 0 (no
 # output; Bash gives an `if` whose condition is false and has no `else` a
 # zero status), letting the caller's generic non-zero rung handle it
@@ -163,7 +171,7 @@ if [ "$SMOKE_EXIT" = 124 ]; then
   printf '%s\n' "$SMOKE_OUT" | sed 's/^/    /' >&2
   exit 1
 fi
-# Account-state rung: see account_state_rung's doc comment (this file, ~L68).
+# Account-state rung: see account_state_rung's doc comment, above.
 account_state_rung "$SMOKE_EXIT" "$SMOKE_OUT"
 if [ "$SMOKE_EXIT" != 0 ]; then
   echo "ci-dogfood: FAIL — smoke step claude exited $SMOKE_EXIT" >&2
@@ -172,7 +180,7 @@ if [ "$SMOKE_EXIT" != 0 ]; then
 fi
 # `grep -qx` requires the entire line to be exactly "ok" — guards against
 # false-positive matches in incidental prose (e.g., "looks ok to me").
-if ! printf '%s\n' "$SMOKE_OUT" | grep -qx "ok"; then
+if ! grep -qx "ok" <<< "$SMOKE_OUT"; then
   echo "ci-dogfood: FAIL — smoke step did not produce expected response" >&2
   printf '%s\n' "$SMOKE_OUT" | sed 's/^/    /' >&2
   exit 1
@@ -196,7 +204,7 @@ if [ "$PLUGIN_EXIT" = 124 ]; then
   printf '%s\n' "$PLUGIN_OUT" | sed 's/^/    /' >&2
   exit 1
 fi
-# Account-state rung: see account_state_rung's doc comment (this file, ~L68).
+# Account-state rung: see account_state_rung's doc comment, above.
 account_state_rung "$PLUGIN_EXIT" "$PLUGIN_OUT"
 if [ "$PLUGIN_EXIT" != 0 ]; then
   echo "ci-dogfood: FAIL — plugin-load step claude exited $PLUGIN_EXIT" >&2
@@ -214,7 +222,7 @@ fi
 # i.e. not letter/digit/`-`/`_`). Liberal enough to accept any common markdown
 # format the model might emit; strict enough to require evidence the model
 # treated this as a command listing, not as prose.
-if ! printf '%s\n' "$PLUGIN_OUT" | grep -qE "^[^A-Za-z]*/roughly:setup($|[^A-Za-z0-9_-])"; then
+if ! grep -qE "^[^A-Za-z]*/roughly:setup($|[^A-Za-z0-9_-])" <<< "$PLUGIN_OUT"; then
   echo "ci-dogfood: FAIL — plugin loading not verified (/roughly:help output did not list /roughly:setup — plugin skills did not resolve)" >&2
   printf '%s\n' "$PLUGIN_OUT" | sed 's/^/    /' >&2
   exit 1
@@ -249,7 +257,7 @@ fi
 # review-plan under --ci and it returned PASS — build's --ci now RUNS
 # review-plan rather than skipping it; see ADR-013). Full-string match (-F)
 # keeps this in lockstep with skills/build/SKILL.md Stage 4's verdict-marker emit.
-if ! printf '%s\n' "$SCENARIO_OUT" | grep -qF '[--ci] plan review verdict: PASS'; then
+if ! grep -qF '[--ci] plan review verdict: PASS' <<< "$SCENARIO_OUT"; then
   echo "ci-dogfood: FAIL — plan-review PASS marker missing (Stage 4 may not have dispatched review-plan under --ci; see ADR-013)" >&2
   printf '%s\n' "$SCENARIO_OUT" | sed 's/^/    /' >&2
   exit 1
@@ -483,7 +491,7 @@ fi
 # cannot set a process exit code on normal turn completion), so we key on the
 # marker, not the exit code. The exit-code rung below is left permissive pending
 # empirical calibration (E06.S3 T11) — only 124 (timeout) is a hard FAIL.
-if ! printf '%s\n' "$BUILD_ABORT_OUT" | grep -qF 'cannot proceed: auto-fix cap reached on'; then
+if ! grep -qF 'cannot proceed: auto-fix cap reached on' <<< "$BUILD_ABORT_OUT"; then
   echo "ci-dogfood: FAIL — Stage 5c auto-fix-cap abort marker missing (the unsatisfiable-test fixture did not drive the build to the Stage 5c abort)" >&2
   printf '%s\n' "$BUILD_ABORT_OUT" | sed 's/^/    /' >&2
   exit 1
@@ -542,7 +550,7 @@ fi
 # Control assertion (a): the Stage 5c abort marker must be ABSENT (positive-guard
 # form — `if grep` matches → FAIL — proves the abort trigger is isolated to the
 # rigged fixture and does not fire on a satisfiable test).
-if printf '%s\n' "$BUILD_ABORT_CTRL_OUT" | grep -qF 'cannot proceed: auto-fix cap reached on'; then
+if grep -qF 'cannot proceed: auto-fix cap reached on' <<< "$BUILD_ABORT_CTRL_OUT"; then
   echo "ci-dogfood: FAIL — build-abort control unexpectedly hit the Stage 5c abort (the abort trigger is not isolated to the rigged test)" >&2
   printf '%s\n' "$BUILD_ABORT_CTRL_OUT" | sed 's/^/    /' >&2
   exit 1
@@ -627,7 +635,7 @@ fi
 
 # Assertion (b): a NEEDS REVISION verdict marker is present (the first-pass
 # flag). Prefix match — the runtime marker is `… NEEDS REVISION (attempt <n>)`.
-if ! printf '%s\n' "$PLAN_REV_OUT" | grep -qF '[--ci] plan review verdict: NEEDS REVISION'; then
+if ! grep -qF '[--ci] plan review verdict: NEEDS REVISION' <<< "$PLAN_REV_OUT"; then
   echo "ci-dogfood: FAIL — plan-revision scenario produced no NEEDS REVISION verdict marker (the flaggable verify did not drive review-plan to NEEDS REVISION)" >&2
   printf '%s\n' "$PLAN_REV_OUT" | sed 's/^/    /' >&2
   exit 1
@@ -635,7 +643,7 @@ fi
 
 # Assertion (c): a PASS verdict marker is present (recovery reached PASS after
 # the revise).
-if ! printf '%s\n' "$PLAN_REV_OUT" | grep -qF '[--ci] plan review verdict: PASS'; then
+if ! grep -qF '[--ci] plan review verdict: PASS' <<< "$PLAN_REV_OUT"; then
   echo "ci-dogfood: FAIL — plan-revision recovery did not reach PASS (no PASS verdict marker after the revise)" >&2
   printf '%s\n' "$PLAN_REV_OUT" | sed 's/^/    /' >&2
   exit 1
@@ -708,7 +716,7 @@ fi
 # Control assertion (b): NO NEEDS REVISION marker (positive-guard form —
 # `if grep` matches → FAIL — proves the NEEDS REVISION trigger is isolated to
 # the rigged verify and does not fire on a clean task).
-if printf '%s\n' "$PLAN_CLEAN_OUT" | grep -qF '[--ci] plan review verdict: NEEDS REVISION'; then
+if grep -qF '[--ci] plan review verdict: NEEDS REVISION' <<< "$PLAN_CLEAN_OUT"; then
   echo "ci-dogfood: FAIL — plan-clean control unexpectedly triggered NEEDS REVISION" >&2
   printf '%s\n' "$PLAN_CLEAN_OUT" | sed 's/^/    /' >&2
   exit 1
@@ -716,7 +724,7 @@ fi
 
 # Control assertion (c): a PASS verdict marker is present (sanity — the single
 # verdict was a PASS, not some other verdict string).
-if ! printf '%s\n' "$PLAN_CLEAN_OUT" | grep -qF '[--ci] plan review verdict: PASS'; then
+if ! grep -qF '[--ci] plan review verdict: PASS' <<< "$PLAN_CLEAN_OUT"; then
   echo "ci-dogfood: FAIL — plan-clean control single verdict was not PASS (no PASS verdict marker)" >&2
   printf '%s\n' "$PLAN_CLEAN_OUT" | sed 's/^/    /' >&2
   exit 1

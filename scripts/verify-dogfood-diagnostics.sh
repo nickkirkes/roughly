@@ -129,7 +129,7 @@ run_stub() {
 
 assert_contains() {
   local case_id=$1 needle=$2
-  if printf '%s\n' "$OUT" | grep -qF -- "$needle"; then
+  if grep -qF -- "$needle" <<< "$OUT"; then
     echo "PASS case $case_id: output contains \"$needle\""
     PASS=$((PASS+1))
   else
@@ -140,7 +140,7 @@ assert_contains() {
 
 assert_not_contains() {
   local case_id=$1 needle=$2
-  if printf '%s\n' "$OUT" | grep -qF -- "$needle"; then
+  if grep -qF -- "$needle" <<< "$OUT"; then
     echo "FAIL case $case_id: output unexpectedly contains \"$needle\""
     FAILED=$((FAILED+1))
   else
@@ -227,6 +227,14 @@ assert_alias "too many requests"   "429 too many requests"                   "ra
 
 # case-insensitivity — the function uses grep -qiE
 assert_alias "case-insensitive INVALID API KEY" "INVALID API KEY, please re-auth" "invalid or revoked API key"
+
+# large-input regression: a match at the head of output far larger than a
+# pipe buffer must still classify. A `printf | grep -q` classifier under
+# pipefail fails this (SIGPIPE → 141 → reads as no match); see the
+# here-string note in classify_account_state's doc comment.
+LARGE_TAIL="$(head -c 400000 /dev/zero | tr '\0' 'x' | fold -w 100)"
+assert_alias "match ahead of ~400KB of output" "Credit balance is too low
+$LARGE_TAIL" "insufficient credit"
 
 # fall-through contract: non-matching input returns non-zero and no output
 assert_alias_no_match "unrelated TypeError" "TypeError: cannot read property of undefined"
