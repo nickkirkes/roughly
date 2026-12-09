@@ -73,8 +73,12 @@ classify_account_state() {
 # `eval`. Calling classify_account_state as the last element of the `&&`
 # chain in the `if` condition is errexit-exempt — the intended convention
 # per its own doc comment (this file, ~L25) — so a non-matching failure
-# returns normally and this function returns 1 (no output), letting the
-# caller's generic non-zero rung handle it untouched.
+# leaves the `if` with no branch taken, and this function returns 0 (no
+# output; Bash gives an `if` whose condition is false and has no `else` a
+# zero status), letting the caller's generic non-zero rung handle it
+# untouched. The 0 is load-bearing: callers invoke this as a bare statement
+# under `set -e`, so a non-zero return here would abort the script before
+# the generic rung could run. Do not add a `return 1` fall-through.
 #
 # Scope constraint: the "no Roughly pipeline behavior was exercised" message
 # below is true ONLY for ladders that run BEFORE any pipeline scenario has

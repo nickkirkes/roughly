@@ -13,8 +13,9 @@
 # `git worktree add`/`remove` (ci-dogfood.sh's stale-worktree guard makes
 # repeated same-SHA runs safe), which dominates the wall-clock cost since the
 # stubbed `claude` itself returns instantly. The classify_account_state alias
-# block below is separate and effectively free (no worktree, no subprocess
-# per case — just direct function calls).
+# block below is separate and effectively free (no worktree and no stub
+# `claude` invocation — just direct in-process function calls; each call
+# still forks the classifier's short `grep` pipelines, which is negligible).
 #
 # IMPORTANT — this harness tests UNCOMMITTED changes to ci-dogfood.sh. We
 # invoke it as `bash "$ROOT/scripts/ci-dogfood.sh"` (by path, not by SHA/
