@@ -1,0 +1,24 @@
+scripts/ci-dogfood.sh
+  s_c720b980d8d477::t_a060cb938f6e2d 26-36
+  s_c720b980d8d477::t_a103134674a7b9 45,60,68,183,225,260,494,553,638,646,719,727
+  s_c720b980d8d477::t_3724e95c0514fb 83,174,207
+scripts/verify-dogfood-diagnostics.sh
+  s_c720b980d8d477::t_1842e4a9a6517f 231-238
+  s_c720b980d8d477::t_a103134674a7b9 132,143
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "67df2175c43afa5492424bf22b9d9e0c20566a0a",
+  "prompts": {},
+  "sessions": {
+    "s_c720b980d8d477": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "962abe15-5c65-46e6-ab63-3e19c5e5d08a",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Nick Kirkes <nick.kirkes@gmail.com>"
+    }
+  }
+}
