@@ -13,7 +13,7 @@ Two ways to trigger:
 1. **Label a PR** with **`ci:dogfood`** — the job runs when the label is added and re-runs on each subsequent push while the label is present.
 2. **Manual dispatch** — GitHub Actions tab → `dogfood` workflow → **Run workflow** (`workflow_dispatch`).
 
-The `ci:dogfood` label path only ever produces PR-ref runs — it checks out the PR's branch, never `main`. `workflow_dispatch` is therefore the sole route to a run against `main`, which is the fact any consecutive-green tracking depends on, since only `main` runs qualify.
+The `ci:dogfood` label path only ever produces PR-ref runs — the run's `headBranch` is the PR branch, and `actions/checkout` (no `ref:`) checks out the PR's merge ref, `refs/pull/<n>/merge` — never `main`. `workflow_dispatch` is therefore the sole route to a run against `main`, which is the fact any consecutive-green tracking depends on, since only `main` runs qualify.
 
 (The mechanics — the `on:`/`if:` gate — are in CONTRIBUTING.md's [`## CI`](../../CONTRIBUTING.md#ci) section.)
 
@@ -67,7 +67,7 @@ Pass condition: `event` = `workflow_dispatch`, `branch` = `main`, `workflow` = `
 
 ## Reading the results
 
-- **smoke** — proves auth + `--plugin-dir` acceptance. `ci-dogfood: FAIL — API account state: <classification>` (insufficient credit, invalid or revoked API key, rate limited) ⇒ no Roughly *pipeline* behavior was exercised — not a pipeline regression, and reruns reproduce it while the account remains in that state. A generic `… claude exited N` FAIL is the one worth investigating.
+- **smoke** — proves auth + `--plugin-dir` acceptance. `ci-dogfood: FAIL — API account state: <classification>` (insufficient credit, invalid or revoked API key, rate limited) ⇒ no Roughly *pipeline* behavior was exercised, so a pipeline regression is unlikely, and reruns reproduce it while the account remains in that state. The marker is a substring match on the captured output, not a verdict: if the account is known-good, treat it as a possible misclassification and read the output dumped beneath it. A generic `… claude exited N` FAIL is the one worth investigating.
 - **plugin-load** — invokes `/roughly:help` and requires `/roughly:setup` in its rendered command list; same `API account state` marker and read as smoke applies here too. Otherwise this is a *deterministic* load proof (an unknown command couldn't render it) — if the generic FAIL fires but `/roughly:help` clearly loaded, suspect the anchor/model output, not the plugin.
 - **scenarios** — each asserts pipeline-specific markers (e.g. `[--ci] plan review verdict: PASS`, abort markers). A 124 exit is a hard timeout FAIL.
 
