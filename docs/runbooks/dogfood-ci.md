@@ -61,7 +61,7 @@ gh run view <run-id> --json databaseId,url,event,headBranch,headSha,workflowName
          run:.conclusion, job:[.jobs[]|select(.name=="dogfood-build-cycle")|.conclusion], at:.createdAt}'
 ```
 
-Pass condition: `event` = `workflow_dispatch`, `branch` = `main`, `workflow` = `dogfood`, `run` = `success`, `job` = `["success"]` exactly. **An empty `job` array means `dogfood-build-cycle` never executed and the run does not qualify, however green the workflow reads** — a workflow-level `conclusion` of `success` cannot by itself catch a run whose `if:` guard skipped the job entirely.
+Pass condition: `event` = `workflow_dispatch`, `branch` = `main`, `workflow` = `dogfood`, `run` = `success`, `job` = `["success"]` exactly. **Anything other than `["success"]` does not qualify, however green the workflow reads.** A job its `if:` guard skipped still appears in the run, as `["skipped"]` — and a workflow-level `conclusion` of `success` cannot by itself catch that. An empty array means no job named `dogfood-build-cycle` exists in the run at all (e.g. the job key was renamed). The exact-match pass condition rejects both.
 
 **Current count.** **0 consecutive greens** on the post-#65 `main` (as of 2026-08-27). All-time the workflow has 6 successes, all on 2026-05-08 against the pre-scenario E03.S11a scaffolding — before the real pipeline scenarios existed — against 138 failures since. The last executed run (2026-07-18) died in 11 seconds on `Credit balance is too low`; no run has landed on `main` since 2026-07-17.
 
