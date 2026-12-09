@@ -77,6 +77,11 @@ ROOT="$(git rev-parse --show-toplevel)" || { echo "FAIL: not in a git repo"; exi
 
 # ── scratch dir + stub `claude` ─────────────────────────────────────────────
 SCRATCH="$(mktemp -d)" || { echo "FAIL: mktemp -d"; exit 1; }
+# Canonicalise to an absolute path. GNU mktemp honours a relative TMPDIR and
+# returns a relative path; ci-dogfood.sh later `cd`s into its worktree, where
+# a relative PATH entry no longer points at the stub, so `claude` would
+# resolve to the real binary (or nothing) instead.
+SCRATCH="$(cd "$SCRATCH" && pwd -P)" || { echo "FAIL: could not resolve scratch dir to an absolute path"; exit 1; }
 trap 'rm -rf "$SCRATCH"' EXIT
 
 cat > "$SCRATCH/claude" <<'STUBEOF' || { echo "FAIL: could not write stub claude"; exit 1; }
