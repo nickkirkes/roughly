@@ -15,7 +15,7 @@
 # stubbed `claude` itself returns instantly. The classify_account_state alias
 # block below is separate and effectively free (no worktree and no stub
 # `claude` invocation — just direct in-process function calls; each call
-# still forks the classifier's short `grep` pipelines, which is negligible).
+# still runs a few short `grep` processes, which is negligible).
 #
 # IMPORTANT — this harness tests UNCOMMITTED changes to ci-dogfood.sh. We
 # invoke it as `bash "$ROOT/scripts/ci-dogfood.sh"` (by path, not by SHA/
@@ -59,8 +59,9 @@
 # verified: temporarily removing the exit-code guard makes
 # classify_account_state match and the row's `forbid` assertion fails.
 #
-# The exit-124 rows are guard-regression controls for the OTHER guard
-# (`!= 124`) on the same rung, using the same discriminating-text trick —
+# The exit-124 rows are timeout-ORDERING checks, deliberately NOT labelled
+# guard-regression controls: removing the rung's `!= 124` guard would not
+# fail them. They use the same discriminating-text trick —
 # stub text containing an account-state phrase, this time with exit 124. A
 # stub can `exit 124` directly with no sleep: that is exactly the code
 # `timeout`/`gtimeout` propagates when it kills a child, so no real timeout
@@ -78,7 +79,7 @@ ROOT="$(git rev-parse --show-toplevel)" || { echo "FAIL: not in a git repo"; exi
 SCRATCH="$(mktemp -d)" || { echo "FAIL: mktemp -d"; exit 1; }
 trap 'rm -rf "$SCRATCH"' EXIT
 
-cat > "$SCRATCH/claude" <<'STUBEOF'
+cat > "$SCRATCH/claude" <<'STUBEOF' || { echo "FAIL: could not write stub claude"; exit 1; }
 #!/usr/bin/env bash
 # Stub `claude` for verify-dogfood-diagnostics.sh — never contacts the API.
 # Parses -p <prompt> from argv (all other flags/values are skipped verbatim);
@@ -107,7 +108,16 @@ fi
 echo "${STUB_TEXT:-}"
 exit "${STUB_EXIT:-1}"
 STUBEOF
-chmod +x "$SCRATCH/claude"
+chmod +x "$SCRATCH/claude" || { echo "FAIL: chmod +x on stub claude"; exit 1; }
+
+# Fail closed: if the stub is not what `claude` resolves to on the PATH
+# ci-dogfood.sh will see, a real `claude` would run instead and the
+# zero-cost claim above would be false. Check before running any case.
+STUB_RESOLVED="$(PATH="$SCRATCH:$PATH" command -v claude)"
+if [ "$STUB_RESOLVED" != "$SCRATCH/claude" ]; then
+  echo "FAIL: stub claude does not resolve first on PATH (got: ${STUB_RESOLVED:-nothing}); refusing to run"
+  exit 1
+fi
 
 # ── run + assert helpers ────────────────────────────────────────────────────
 PASS=0
@@ -258,8 +268,8 @@ CASES=(
   "plugin|rate_limit_error: too many requests|1|plugin-load / rate limited|API account state: rate limited|"
   "smoke|I cannot comply; see the rate limit guidance in the docs|0|smoke / exit 0 but wrong output — GUARD REGRESSION CONTROL|smoke step did not produce expected response|API account state"
   "plugin|I cannot comply; see the rate limit guidance in the docs|0|plugin-load / exit 0 but wrong output, no /roughly:setup — GUARD REGRESSION CONTROL|plugin loading not verified|API account state"
-  "smoke|rate limit exceeded, please retry|124|smoke / exit 124 — GUARD REGRESSION CONTROL (!=124 blind spot)|smoke step timed out|API account state"
-  "plugin|rate limit exceeded, please retry|124|plugin-load / exit 124 — GUARD REGRESSION CONTROL (!=124 blind spot)|plugin-load step timed out|API account state"
+  "smoke|rate limit exceeded, please retry|124|smoke / exit 124 — TIMEOUT-ORDERING CHECK|smoke step timed out|API account state"
+  "plugin|rate limit exceeded, please retry|124|plugin-load / exit 124 — TIMEOUT-ORDERING CHECK|plugin-load step timed out|API account state"
 )
 
 # ── run all cases ────────────────────────────────────────────────────────────

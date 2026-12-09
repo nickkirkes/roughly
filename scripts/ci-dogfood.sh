@@ -38,8 +38,12 @@ classify_account_state() {
   local msg
   msg="$1"
 
-  # observed — the 2026-07-18 dogfood run; quoted in docs/runbooks/dogfood-ci.md
-  # under "## Cost" (and again under "## Risk 3 consecutive-green accounting").
+  # MIXED provenance — labelled per pattern:
+  #   `credit balance is too low` — observed; the 2026-07-18 dogfood run,
+  #       quoted in docs/runbooks/dogfood-ci.md under "## Cost" (and again
+  #       under "## Risk 3 consecutive-green accounting").
+  #   `insufficient credit`       — inferred; a defensive alias with no
+  #       captured or quoted sample anywhere in this repo.
   # Section anchors, not line numbers: this script and that runbook are edited
   # together, so an absolute line cite goes stale within a single change-set.
   if grep -qiE 'credit balance is too low|insufficient credit' <<< "$msg"; then
